@@ -1,5 +1,5 @@
 /**
- * Polish News Telegram Bot
+ * Polish News Telegram Bot (English posts)
  * Source: GNews API (free - https://gnews.io)
  * AI: Groq or Gemini (set AI_MODEL env var)
  *
@@ -143,7 +143,7 @@ function buildFallback(article, sourceTag) {
   if (!summary.match(/[.!?]$/)) {
     summary = lastPunct > 20 ? summary.slice(0, lastPunct + 1) : summary + ".";
   }
-  return { summary, hashtags: [...extractTitleHashtags(article.title || ""), sourceTag].filter(Boolean) };
+  return { title: null, summary, hashtags: [...extractTitleHashtags(article.title || ""), sourceTag].filter(Boolean) };
 }
 
 // ── AI ────────────────────────────────────────────────────────────────────────
@@ -187,19 +187,20 @@ async function generateSummaryAndHashtags(article) {
   const titleTags  = extractTitleHashtags(article.title || "");
 
   const systemPrompt =
-    "Jestes redaktorem polskiego kanalu Telegram. Odpowiadasz WYLACZNIE poprawnym JSON-em bez zadnych dodatkow, markdown ani komentarzy.";
+    "You are the editor of an English-language Telegram channel about Polish news. Reply ONLY with valid JSON, no extras, markdown or comments.";
 
   const userPrompt =
-    "Tytul: " + (article.title || "") + "\n"
-    + "Opis: " + (article.description || "").slice(0, 500) + "\n\n"
-    + "Zadanie 1 — PODSUMOWANIE: Napisz 1-2 kompletne zdania po polsku (max 160 znakow). "
-    + "Zdanie MUSI konczyc sie kropka. Nie ucinaj w polowie.\n\n"
-    + "Zadanie 2 — HASHTAGI: Wygeneruj dokladnie 4 hashtagi.\n"
-    + "Kazdy hashtag MUSI byc konkretnym slowem kluczowym z tytulu lub opisu "
-    + "(imie, nazwisko, kraj, miasto, temat, wydarzenie). "
-    + "ZAKAZ: #News #Informacje #Aktualnosci #Breaking.\n"
-    + "Przyklad dla 'Tusk spotkal sie z Scholzem w Berlinie': #Polska #Wiadomosci #Tusk #Scholz #Berlin #Dyplomacja\n\n"
-    + '{"summary":"zdanie konczace sie kropka.","hashtags":["#Slowo1","#Slowo2","#Slowo3","#Slowo4"]}';
+    "Title (Polish): " + (article.title || "") + "\n"
+    + "Description (Polish): " + (article.description || "").slice(0, 500) + "\n\n"
+    + "Task 1 — TITLE: Translate the title into English, faithfully and concisely.\n\n"
+    + "Task 2 — SUMMARY: Write 1-2 complete sentences in English (max 200 chars). "
+    + "Must end with a full stop. Do not cut off mid-sentence.\n\n"
+    + "Task 3 — HASHTAGS: Generate exactly 4 hashtags in English (proper names unchanged).\n"
+    + "Each hashtag must be a concrete keyword from the title or description "
+    + "(person, country, city, topic, event). "
+    + "FORBIDDEN: #News #Breaking #Updates.\n"
+    + "Example for 'Tusk spotkal sie z Scholzem w Berlinie': #Poland #Tusk #Scholz #Berlin\n\n"
+    + '{"title":"English title","summary":"Sentence ending with a full stop.","hashtags":["#Word1","#Word2","#Word3","#Word4"]}';
 
   try {
     const text = AI_MODEL === "gemini"
@@ -222,7 +223,7 @@ async function generateSummaryAndHashtags(article) {
     const merged   = [...new Set([...aiTags, ...titleTags])].slice(0, 5);
     const hashtags = merged.filter((h) => h !== sourceTag).concat(sourceTag);
 
-    return { summary, hashtags };
+    return { title: (parsed.title || "").trim() || null, summary, hashtags };
   } catch (err) {
     console.warn("AI error (" + AI_MODEL + "), using fallback:", err.message);
     return buildFallback(article, sourceTag);
@@ -311,13 +312,13 @@ async function runNewsBot() {
 
   try {
     console.log("Processing: " + title.slice(0, 70));
-    const { summary, hashtags } = await generateSummaryAndHashtags(article);
+    const { title: englishTitle, summary, hashtags } = await generateSummaryAndHashtags(article);
 
     const caption =
-      "&#x1F4F0; <b>" + escapeHtml(title) + "</b>\n\n" +
+      "&#x1F4F0; <b>" + escapeHtml(englishTitle || title) + "</b>\n\n" +
       escapeHtml(summary) + "\n\n" +
       hashtags.join(" ") + "\n\n" +
-      "&#x1F4CC; <i>" + escapeHtml(article.source?.name || "") + "</i>  |  <a href=\"" + link + "\">Czytaj wiecej</a>";
+      "&#x1F4CC; <i>" + escapeHtml(article.source?.name || "") + "</i>  |  <a href=\"" + link + "\">Read more</a>";
 
     let result = null;
 
