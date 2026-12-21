@@ -1,156 +1,45 @@
-# 🇵🇱 Polish News Telegram Bot
+# 🇵🇱 Polish News Telegram Bot — English edition
 
-Automatyczny bot, który co godzinę publikuje najważniejsze wiadomości z polskich portali na Twoim kanale Telegram — ze zdjęciem, krótkim opisem po polsku i hashtagami.
+Hourly bot that posts the most important Polish news to the Telegram channel
+[@wiadomosci_polski](https://t.me/wiadomosci_polski) — **in English**: translated
+title, short English summary, hashtags, photo and a "Read more" link to the
+original Polish article.
 
----
+## How it runs now (since 21 December 2026)
 
-## 📡 Źródła wiadomości
+Posting is handled by Muse (Chief of Stuff), replacing the Groq/Gemini
+summarisation step:
 
-| Portal | Feed |
-|--------|------|
-| WP Wiadomości | rss.wp.pl |
-| Onet Wiadomości | wiadomosci.onet.pl |
-| TVN24 | tvn24.pl |
-| Gazeta.pl | gazeta.pl |
-| Polsat News | polsatnews.pl |
-| RMF FM | rmf.fm |
-| Radio ZET | radiozet.pl |
+- **Schedule:** every hour on the hour (Europe/Warsaw), one post per run.
+- **Selection:** most important new Polish story from the last ~2 hours —
+  politics/geopolitics, economy, serious weather warnings (IMGW), major world
+  events affecting Poland. Sport and entertainment are excluded.
+- **Sources:** Polish portals (WP, Onet, TVN24, Gazeta.pl, Polsat News,
+  RMF FM, Radio ZET, Zero.pl). Only real article URLs are used; nothing is invented.
+- **Language:** everything in the post is English. The linked article stays Polish.
+- **Deduplication:** posted URLs/titles are remembered; repeats are skipped.
+  If nothing genuinely new, nothing is posted that hour.
+- **Format:**
 
----
+  ```
+  📰 <b>Title in English</b>
 
-## ⚙️ Instalacja (krok po kroku)
+  1–2 sentence English summary.
 
-### Krok 1 — Utwórz bota Telegram
+  #Hashtag1 #Hashtag2 #Hashtag3 #Hashtag4 #Source
 
-1. Otwórz Telegram i napisz do **@BotFather**
-2. Wpisz `/newbot`
-3. Podaj nazwę i username bota
-4. Skopiuj **token API** (wygląda tak: `123456:ABCdef...`)
+  📌 Source | Read more
+  ```
 
-### Krok 2 — Utwórz kanał i dodaj bota
+Full process: [PROCESS.md](PROCESS.md). Agent skill: [SKILL.md](SKILL.md).
 
-1. Utwórz nowy kanał w Telegram
-2. Wejdź w **Ustawienia kanału → Administratorzy**
-3. Dodaj swojego bota jako administratora z uprawnieniem **"Publikowanie wiadomości"**
-4. Skopiuj username kanału (np. `@MojKanal`) lub ID kanału
+## Legacy bot.js
 
-### Krok 3 — Klucz Anthropic API
+`bot.js` is the original standalone Node bot (GNews + Groq/Gemini → Telegram).
+It has been updated to produce English posts too (English title/summary/hashtags,
+"Read more"), in case it is ever run again. Do not run it at the same time as
+the Muse schedule, or the channel gets double posts.
 
-1. Wejdź na https://console.anthropic.com
-2. Utwórz konto / zaloguj się
-3. Wygeneruj klucz API
-
-### Krok 4 — Konfiguracja projektu
-
-```bash
-# Sklonuj lub pobierz pliki projektu
-cd polish-news-bot
-
-# Zainstaluj zależności
-npm install
-
-# Utwórz plik .env
-cp .env.example .env
-```
-
-Otwórz `.env` i uzupełnij:
-```env
-TELEGRAM_TOKEN=123456789:ABCdefGHIjklMNOpqrSTUvwxyz
-TELEGRAM_CHANNEL=@NazwaKanalu
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-### Krok 5 — Uruchom bota
-
-```bash
-# Załaduj zmienne środowiskowe i uruchom
-node --env-file=.env bot.js
-```
-
-Bot uruchomi się natychmiast i będzie publikować co godzinę (o pełnej godzinie).
-
----
-
-## 🔧 Konfiguracja
-
-W pliku `bot.js` możesz zmienić:
-
-```js
-const MAX_NEWS_PER_RUN = 5;  // Ile artykułów publikować co godzinę
-```
-
-Aby dodać nowe źródła RSS, dopisz do tablicy `RSS_FEEDS`:
-```js
-{ name: "Nazwa Portalu", url: "https://portal.pl/rss.xml" },
-```
-
----
-
-## 🖥️ Uruchomienie ciągłe (serwer)
-
-### Opcja A — PM2 (zalecane)
-
-```bash
-npm install -g pm2
-pm2 start bot.js --name "polish-news-bot" --env production
-pm2 save
-pm2 startup   # Autostart po restarcie serwera
-```
-
-### Opcja B — systemd (Linux)
-
-Utwórz `/etc/systemd/system/polish-news-bot.service`:
-```ini
-[Unit]
-Description=Polish News Telegram Bot
-After=network.target
-
-[Service]
-WorkingDirectory=/path/to/polish-news-bot
-ExecStart=/usr/bin/node --env-file=.env bot.js
-Restart=always
-User=yourusername
-
-[Install]
-WantedBy=multi-user.target
-```
-
-```bash
-sudo systemctl enable polish-news-bot
-sudo systemctl start polish-news-bot
-```
-
-### Opcja C — Docker
-
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm install
-COPY . .
-CMD ["node", "--env-file=.env", "bot.js"]
-```
-
----
-
-## 📋 Wymagania
-
-- Node.js 18 lub nowszy
-- Konto Anthropic z kluczem API
-- Bot Telegram jako administrator kanału
-
----
-
-## 💬 Przykład wpisu na kanale
-
-```
-📰 Sejm uchwalił nową ustawę o ochronie danych
-
-Posłowie przyjęli wczoraj wieczorem kontrowersyjną ustawę 
-dotyczącą ochrony danych osobowych. Za głosowało 231 posłów, 
-przeciw 189. Ustawa wejdzie w życie za 30 dni.
-
-#Polityka #Polska #Sejm #Prawo #RODO
-
-📌 TVN24  |  Czytaj więcej →
-```
+Required env vars for `bot.js`: `TELEGRAM_TOKEN`, `TELEGRAM_CHANNEL`,
+`GNEWS_API_KEY`, `AI_MODEL` (`groq` or `gemini`), `GROQ_API_KEY` / `GEMINI_API_KEY`.
+Never commit real tokens or keys to this repo.
